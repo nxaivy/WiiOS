@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Check out WiiOS
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Build for physical iOS devices
         run: |
