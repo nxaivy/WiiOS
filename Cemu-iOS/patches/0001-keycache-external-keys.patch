@@ -1,0 +1,72 @@
+diff --git a/src/Cafe/Filesystem/FST/KeyCache.h b/src/Cafe/Filesystem/FST/KeyCache.h
+index 0000000..0000000 100644
+--- a/src/Cafe/Filesystem/FST/KeyCache.h
++++ b/src/Cafe/Filesystem/FST/KeyCache.h
+@@
+ #pragma once
+ 
+ void KeyCache_Prepare();
+ 
+ uint8* KeyCache_GetAES128(sint32 index);
++
++// Load keys from an application-managed path (for example, an iOS app's
++// Application Support/keys.txt). This avoids Cemu's desktop settings path.
++// Returns true when at least one valid 128-bit key was loaded.
++bool KeyCache_LoadFromFile(const char* path);
+diff --git a/src/Cafe/Filesystem/FST/KeyCache.cpp b/src/Cafe/Filesystem/FST/KeyCache.cpp
+index 0000000..0000000 100644
+--- a/src/Cafe/Filesystem/FST/KeyCache.cpp
++++ b/src/Cafe/Filesystem/FST/KeyCache.cpp
+@@
+ uint8* KeyCache_GetAES128(sint32 index)
+ {
+ 	if( index < 0 || index >= (sint32)g_keyCache.size())
+ 		return nullptr;
+ 	KeyCacheEntry* keyCacheEntry = &g_keyCache[index];
+ 	return keyCacheEntry->aes128key;
+ }
++
++bool KeyCache_LoadFromFile(const char* path)
++{
++	if (!path || !*path)
++		return false;
++
++	std::lock_guard<std::mutex> lock(mtxKeyCache);
++	FileStream* fs_keys = FileStream::openFile2(_utf8ToPath(path));
++	if (!fs_keys)
++		return false;
++
++	g_keyCache.clear();
++	std::string line;
++	while (fs_keys->readLine(line))
++	{
++		for (size_t i = 0; i < line.size(); ++i)
++		{
++			if (line[i] == '#' || line[i] == ';')
++			{
++				line.resize(i);
++				break;
++			}
++		}
++		line.erase(std::remove_if(line.begin(), line.end(), [](char c) {
++			return c == ' ' || c == '\\t' || c == '-' || c == '_';
++		}), line.end());
++		if (line.size() != 32 || !strishex(line))
++			continue;
++
++		uint8 keyData128[16];
++		StringHelpers::ParseHexString(line, keyData128, 16);
++		KeyCache_AddKey128(keyData128);
++		line.clear();
++	}
++	delete fs_keys;
++	sKeyCachePrepared = true;
++	return !g_keyCache.empty();
++}
+ 
+ void KeyCache_AddKey128(uint8* key)
+ {
+ 	KeyCacheEntry newEntry = {0};
+ 	memcpy(newEntry.aes128key, key, 16);
+ 	g_keyCache.emplace_back(newEntry);
+ }
