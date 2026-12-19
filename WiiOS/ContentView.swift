@@ -50,7 +50,7 @@ struct ContentView: View {
             if case .success(let urls) = result {
                 let rejected = library.importItems(urls)
                 if !rejected.isEmpty {
-                    gameImportError = "Unsupported Wii U content file. Rejected: " + rejected.joined(separator: ", ")
+                    gameImportError = rejected.joined(separator: "\n")
                 }
             }
         }
@@ -67,13 +67,13 @@ struct ContentView: View {
                 .presentationDragIndicator(.visible)
                 .interactiveDismissDisabled(!hasKeys)
         }
-        .alert("Unsupported game format", isPresented: Binding(
+        .alert("Import failed", isPresented: Binding(
             get: { gameImportError != nil },
             set: { if !$0 { gameImportError = nil } }
         )) {
             Button("OK", role: .cancel) { gameImportError = nil }
         } message: {
-            Text(gameImportError ?? "Accepted extensions: WUD, WUX, WUA, ISO, RPX, ELF, TMD, WUHB, and WUP.")
+            Text(gameImportError ?? "Select a supported Wii U game image.")
         }
         .alert("Couldn't import keys.txt", isPresented: Binding(
             get: { keysError != nil },
