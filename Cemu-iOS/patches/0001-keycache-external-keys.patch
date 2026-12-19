@@ -1,30 +1,30 @@
 diff --git a/src/Cafe/Filesystem/FST/KeyCache.h b/src/Cafe/Filesystem/FST/KeyCache.h
-index 0000000..0000000 100644
 --- a/src/Cafe/Filesystem/FST/KeyCache.h
 +++ b/src/Cafe/Filesystem/FST/KeyCache.h
-@@
+@@ -1,5 +1,8 @@
  #pragma once
  
  void KeyCache_Prepare();
  
  uint8* KeyCache_GetAES128(sint32 index);
 +
-+// Load keys from an application-managed path (for example, an iOS app's
-+// Application Support/keys.txt). This avoids Cemu's desktop settings path.
++// Load keys from an app-managed path such as Application Support/keys.txt.
 +// Returns true when at least one valid 128-bit key was loaded.
 +bool KeyCache_LoadFromFile(const char* path);
 diff --git a/src/Cafe/Filesystem/FST/KeyCache.cpp b/src/Cafe/Filesystem/FST/KeyCache.cpp
-index 0000000..0000000 100644
 --- a/src/Cafe/Filesystem/FST/KeyCache.cpp
 +++ b/src/Cafe/Filesystem/FST/KeyCache.cpp
-@@
- uint8* KeyCache_GetAES128(sint32 index)
- {
- 	if( index < 0 || index >= (sint32)g_keyCache.size())
- 		return nullptr;
- 	KeyCacheEntry* keyCacheEntry = &g_keyCache[index];
- 	return keyCacheEntry->aes128key;
+@@ -1,4 +1,5 @@
+ #include <mutex>
++#include <algorithm>
+ 
+ #include "Cemu/Logging/CemuLogging.h"
+ #include "WindowSystem.h"
+@@ -35,6 +36,42 @@ void KeyCache_AddKey128(uint8* key)
+ 	g_keyCache.emplace_back(newEntry);
  }
+ 
+ bool sKeyCachePrepared = false;
 +
 +bool KeyCache_LoadFromFile(const char* path)
 +{
@@ -51,12 +51,12 @@ index 0000000..0000000 100644
 +		line.erase(std::remove_if(line.begin(), line.end(), [](char c) {
 +			return c == ' ' || c == '\\t' || c == '-' || c == '_';
 +		}), line.end());
-+		if (line.size() != 32 || !strishex(line))
-+			continue;
-+
-+		uint8 keyData128[16];
-+		StringHelpers::ParseHexString(line, keyData128, 16);
-+		KeyCache_AddKey128(keyData128);
++		if (line.size() == 32 && strishex(line))
++		{
++			uint8 keyData128[16];
++			StringHelpers::ParseHexString(line, keyData128, 16);
++			KeyCache_AddKey128(keyData128);
++		}
 +		line.clear();
 +	}
 +	delete fs_keys;
@@ -64,9 +64,4 @@ index 0000000..0000000 100644
 +	return !g_keyCache.empty();
 +}
  
- void KeyCache_AddKey128(uint8* key)
- {
- 	KeyCacheEntry newEntry = {0};
- 	memcpy(newEntry.aes128key, key, 16);
- 	g_keyCache.emplace_back(newEntry);
- }
+ void KeyCache_Prepare()
