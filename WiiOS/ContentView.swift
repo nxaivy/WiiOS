@@ -202,10 +202,11 @@ struct ContentView: View {
         .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func importKeys(_ result: Result<URL, Error>) {
+    private func importKeys(_ result: Result<[URL], Error>) {
         do {
             switch result {
-            case .success(let url):
+            case .success(let urls):
+                guard let url = urls.first else { return }
                 try CoreRuntime.installKeysFile(from: url)
                 hasKeys = true
             case .failure(let error):
