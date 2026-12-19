@@ -27,6 +27,7 @@ final class GameLibrary: ObservableObject {
 
     func importItems(_ urls: [URL]) {
         let supportedFormats: Set<String> = ["wud", "wux", "wua", "rpx"]
+
         for url in urls {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -35,36 +36,81 @@ final class GameLibrary: ObservableObject {
             let ext = url.pathExtension.lowercased()
             guard isDirectory || supportedFormats.contains(ext) else { continue }
 
-            let metadataFile = metadataURL(for: url, isDirectory: isDirectory)
-            let metadata = metadataFile.flatMap { WiiUMetadata.read(from: $0) }
-            let format = isDirectory ? "RPX folder" : ext.uppercased()
-            let fallbackName = url.deletingPathExtension().lastPathComponent
-            let name = metadata?.name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-            var poster: Data?
-            if let metadataFile {
-                let metaFolder = metadataFile.deletingLastPathComponent()
-                let iconURL = metaFolder.appendingPathComponent("iconTex.tga")
-                if let iconData = try? Data(contentsOf: iconURL),
-                   let image = TGA.decode(iconData) {
-                    poster = image.pngData()
+            if isDirectory {
+                let directMeta = metadataURL(for: url, isDirectory: true)
+                if let directMeta {
+                    addGame(from: directMeta, source: url, format: "RPX folder")
+                    continue
                 }
-            }
 
-            let entry = WiiUGame(
-                id: metadata?.titleID ?? url.standardizedFileURL.absoluteString,
-                name: (name?.isEmpty == false ? name! : fallbackName),
-                region: metadata?.region ?? "Unknown",
-                titleID: metadata?.titleID,
-                format: format,
-                poster: poster
-            )
-
-            if !games.contains(where: { $0.id == entry.id }) {
-                games.append(entry)
+                // A user may select a parent folder containing several dumped titles.
+                // Discover each title by its own meta/meta.xml rather than treating
+                // the parent directory as one game.
+                if let enumerator = FileManager.default.enumerator(
+                    at: url,
+                    includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey],
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
+                ) {
+                    for case let candidate as URL in enumerator {
+                        guard candidate.lastPathComponent.lowercased() == "meta.xml",
+                              candidate.deletingLastPathComponent().lastPathComponent.lowercased() == "meta"
+                        else { continue }
+                        let titleFolder = candidate.deletingLastPathComponent().deletingLastPathComponent()
+                        addGame(from: candidate, source: titleFolder, format: "RPX folder")
+                    }
+                }
+            } else {
+                if let meta = metadataURL(for: url, isDirectory: false) {
+                    addGame(from: meta, source: url, format: ext.uppercased())
+                } else {
+                    // Keep encrypted disc images visible even when their metadata
+                    // cannot be read without Cemu's disc decryption path.
+                    let fallbackName = url.deletingPathExtension().lastPathComponent
+                    let entry = WiiUGame(
+                        id: url.standardizedFileURL.absoluteString,
+                        name: fallbackName,
+                        region: "Unknown",
+                        titleID: nil,
+                        format: ext.uppercased(),
+                        poster: nil
+                    )
+                    insert(entry)
+                }
             }
         }
         save()
+    }
+
+    private func addGame(from metadataFile: URL, source: URL, format: String) {
+        guard let metadata = WiiUMetadata.read(from: metadataFile) else { return }
+
+        let metaFolder = metadataFile.deletingLastPathComponent()
+        let iconURL = metaFolder.appendingPathComponent("iconTex.tga")
+        let bannerURL = metaFolder.appendingPathComponent("bootTvTex.tga")
+        let artworkURL = FileManager.default.fileExists(atPath: iconURL.path) ? iconURL : bannerURL
+        var poster: Data?
+        if let iconData = try? Data(contentsOf: artworkURL),
+           let image = TGA.decode(iconData) {
+            poster = image.pngData()
+        }
+
+        let entry = WiiUGame(
+            id: metadata.titleID ?? source.standardizedFileURL.absoluteString,
+            name: metadata.name,
+            region: metadata.region,
+            titleID: metadata.titleID,
+            format: format,
+            poster: poster
+        )
+        insert(entry)
+    }
+
+    private func insert(_ entry: WiiUGame) {
+        if let index = games.firstIndex(where: { $0.id == entry.id }) {
+            games[index] = entry
+        } else {
+            games.append(entry)
+        }
     }
 
     private func metadataURL(for url: URL, isDirectory: Bool) -> URL? {
