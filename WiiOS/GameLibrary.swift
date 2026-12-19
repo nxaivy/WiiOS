@@ -20,11 +20,10 @@ final class GameLibrary: ObservableObject {
     private let directory: URL
     private var databaseURL: URL { directory.appendingPathComponent("games.json") }
 
-    // Cemu/RetroArch Wii U content extensions plus the WUHB homebrew bundle.
-    // RPX/ELF are executables and TMD is a title manifest; they are not
-    // standalone game images, but are recognized as Wii U content inputs.
+    // Disc images plus executable/installed-title components whose adjacent
+    // Wii U meta folder can be read. Folders are also accepted for extracted games.
     private let supportedFormats: Set<String> = [
-        "wud", "wux", "wua", "iso", "rpx", "elf", "tmd", "wuhb", "wup"
+        "wud", "wux", "wua", "iso", "rpx", "elf", "tmd", "app", "h3", "tik", "cert"
     ]
 
     init() {
@@ -33,40 +32,59 @@ final class GameLibrary: ObservableObject {
         load()
     }
 
-    /// Imports recognized Wii U content extensions and returns rejected filenames.
     @discardableResult
     func importItems(_ urls: [URL]) -> [String] {
         var rejected: [String] = []
 
         for url in urls {
-            let ext = url.pathExtension.lowercased()
-            guard supportedFormats.contains(ext) else {
-                rejected.append(url.lastPathComponent)
-                continue
-            }
-
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
 
+            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            if isDirectory {
+                let imported = importGameFolders(at: url)
+                if imported == 0 {
+                    rejected.append("\(url.lastPathComponent) — no Wii U meta/meta.xml was found")
+                }
+                continue
+            }
+
+            let ext = url.pathExtension.lowercased()
+            guard supportedFormats.contains(ext) else {
+                rejected.append("\(url.lastPathComponent) — unsupported Wii U file type")
+                continue
+            }
+
             if ["wud", "wux", "iso"].contains(ext) {
                 do {
-                    // Validate the actual disc structure and exercise the WUD/WUX
-                    // random-access layer before treating the selected file as a game.
-                    let image = try WiiUDiscImage(url: url)
-                    _ = try image.read(offset: 0, count: 0x100)
+                    let disc = try WiiUDiscImage(url: url)
+                    let assets = try disc.extractGameAssets(keysURL: CoreRuntime.keysURL)
+                    guard let metadata = WiiUMetadata.read(data: assets.metaXML) else {
+                        rejected.append("\(url.lastPathComponent) — meta.xml could not be parsed")
+                        continue
+                    }
+                    addGame(
+                        metadata: metadata,
+                        source: url,
+                        format: ext.uppercased(),
+                        iconTGA: assets.iconTGA,
+                        bannerTGA: assets.bannerTGA
+                    )
                 } catch {
                     rejected.append("\(url.lastPathComponent) — \(error.localizedDescription)")
-                    continue
                 }
+                continue
+            }
+
+            if ext == "wua" {
+                rejected.append("\(url.lastPathComponent) — WUA uses Zstandard-compressed ZArchive blocks; its archive reader isn't connected yet")
+                continue
             }
 
             if let meta = metadataURL(for: url), let metadata = WiiUMetadata.read(from: meta) {
-                addGame(metadata: metadata, metadataFile: meta, source: url, format: ext.uppercased())
+                addGame(metadata: metadata, source: url, format: ext.uppercased())
             } else {
-                // Never display a filename as if it were successfully parsed game
-                // metadata. The disc reader currently validates WUX/WUD structure;
-                // encrypted partition/FST extraction is the next integration layer.
-                rejected.append("\(url.lastPathComponent) — disc metadata extraction is not available yet")
+                rejected.append("\(url.lastPathComponent) — no adjacent Wii U meta/meta.xml was found")
             }
         }
 
@@ -74,15 +92,59 @@ final class GameLibrary: ObservableObject {
         return rejected
     }
 
-    private func addGame(metadata: WiiUMetadata, metadataFile: URL, source: URL, format: String) {
-        let metaFolder = metadataFile.deletingLastPathComponent()
-        let iconURL = metaFolder.appendingPathComponent("iconTex.tga")
-        let bannerURL = metaFolder.appendingPathComponent("bootTvTex.tga")
-        let artworkURL = FileManager.default.fileExists(atPath: iconURL.path) ? iconURL : bannerURL
+    private func importGameFolders(at folder: URL) -> Int {
+        var count = 0
+        var seen = Set<String>()
+
+        func importMetadata(_ metaURL: URL, source: URL) {
+            guard let metadata = WiiUMetadata.read(from: metaURL) else { return }
+            let identity = metadata.titleID ?? source.standardizedFileURL.absoluteString
+            guard seen.insert(identity).inserted else { return }
+            addGame(metadata: metadata, source: source, format: "Game folder")
+            count += 1
+        }
+
+        let directMeta = folder.appendingPathComponent("meta/meta.xml")
+        if FileManager.default.fileExists(atPath: directMeta.path) {
+            importMetadata(directMeta, source: folder)
+            return count
+        }
+
+        guard let enumerator = FileManager.default.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else { return 0 }
+
+        for case let candidate as URL in enumerator {
+            guard candidate.lastPathComponent.lowercased() == "meta.xml",
+                  candidate.deletingLastPathComponent().lastPathComponent.lowercased() == "meta"
+            else { continue }
+            let titleFolder = candidate.deletingLastPathComponent().deletingLastPathComponent()
+            importMetadata(candidate, source: titleFolder)
+        }
+        return count
+    }
+
+    private func addGame(
+        metadata: WiiUMetadata,
+        source: URL,
+        format: String,
+        iconTGA: Data? = nil,
+        bannerTGA: Data? = nil
+    ) {
         var poster: Data?
-        if let iconData = try? Data(contentsOf: artworkURL),
-           let image = TGA.decode(iconData) {
+        let suppliedArtwork = iconTGA ?? bannerTGA
+        if let suppliedArtwork, let image = TGA.decode(suppliedArtwork) {
             poster = image.pngData()
+        } else if let meta = metadataURL(for: source) {
+            let metaFolder = meta.deletingLastPathComponent()
+            let iconURL = metaFolder.appendingPathComponent("iconTex.tga")
+            let bannerURL = metaFolder.appendingPathComponent("bootTvTex.tga")
+            let artworkURL = FileManager.default.fileExists(atPath: iconURL.path) ? iconURL : bannerURL
+            if let data = try? Data(contentsOf: artworkURL), let image = TGA.decode(data) {
+                poster = image.pngData()
+            }
         }
 
         let entry = WiiUGame(
@@ -95,6 +157,16 @@ final class GameLibrary: ObservableObject {
             poster: poster
         )
         insert(entry)
+    }
+
+    private func metadataURL(for url: URL) -> URL? {
+        let parent = url.deletingLastPathComponent()
+        let candidates = [
+            parent.appendingPathComponent("meta/meta.xml"),
+            parent.appendingPathComponent("meta.xml"),
+            parent.deletingLastPathComponent().appendingPathComponent("meta/meta.xml")
+        ]
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private func insert(_ entry: WiiUGame) {
@@ -143,6 +215,10 @@ private struct WiiUMetadata {
 
     static func read(from url: URL) -> WiiUMetadata? {
         guard let data = try? Data(contentsOf: url) else { return nil }
+        return read(data: data)
+    }
+
+    static func read(data: Data) -> WiiUMetadata? {
         let parser = XMLParser(data: data)
         let delegate = MetadataXMLDelegate()
         parser.delegate = delegate
