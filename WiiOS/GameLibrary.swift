@@ -19,7 +19,13 @@ final class GameLibrary: ObservableObject {
 
     private let directory: URL
     private var databaseURL: URL { directory.appendingPathComponent("games.json") }
-    private let supportedFormats: Set<String> = ["wud", "wux", "wua"]
+
+    // Cemu/RetroArch Wii U content extensions plus the WUHB homebrew bundle.
+    // RPX/ELF are executables and TMD is a title manifest; they are not
+    // standalone game images, but are recognized as Wii U content inputs.
+    private let supportedFormats: Set<String> = [
+        "wud", "wux", "wua", "iso", "rpx", "elf", "tmd", "wuhb", "wup"
+    ]
 
     init() {
         directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -27,8 +33,7 @@ final class GameLibrary: ObservableObject {
         load()
     }
 
-    /// Imports only WUD, WUX, and WUA disc/archive files.
-    /// Returns the names of rejected files so the UI can explain the restriction.
+    /// Imports recognized Wii U content extensions and returns rejected filenames.
     @discardableResult
     func importItems(_ urls: [URL]) -> [String] {
         var rejected: [String] = []
@@ -46,8 +51,8 @@ final class GameLibrary: ObservableObject {
             if let meta = metadataURL(for: url), let metadata = WiiUMetadata.read(from: meta) {
                 addGame(metadata: metadata, metadataFile: meta, source: url, format: ext.uppercased())
             } else {
-                // Do not pretend an encrypted disc image has been read. Until the
-                // WUD/WUX/WUA partition readers are connected, keep only its filename.
+                // The format is recognized, but encrypted disc/archive parsing is
+                // not yet connected to the library metadata reader.
                 let entry = WiiUGame(
                     id: url.standardizedFileURL.absoluteString,
                     name: url.deletingPathExtension().lastPathComponent,
