@@ -75,9 +75,11 @@ final class GameLibrary: ObservableObject {
                 url.appendingPathComponent("meta.xml")
             ]
         } else {
+            let parent = url.deletingLastPathComponent()
             candidates = [
-                url.deletingLastPathComponent().appendingPathComponent("meta/meta.xml"),
-                url.deletingLastPathComponent().appendingPathComponent("meta.xml")
+                parent.appendingPathComponent("meta/meta.xml"),
+                parent.appendingPathComponent("meta.xml"),
+                parent.deletingLastPathComponent().appendingPathComponent("meta/meta.xml")
             ]
         }
         return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
