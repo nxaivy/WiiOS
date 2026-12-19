@@ -2,6 +2,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    private enum MainTab {
+        case library
+        case system
+    }
+
+    private enum SystemSection: String, CaseIterable, Identifiable {
+        case overview = "Overview"
+        case keys = "Keys"
+
+        var id: String { rawValue }
+    }
+
+    @State private var selectedTab: MainTab = .library
+    @State private var selectedSystemSection: SystemSection = .overview
     @State private var showingGameImporter = false
     @State private var showingKeysImporter = false
     @State private var showingKeysSheet = false
@@ -10,98 +24,181 @@ struct ContentView: View {
     @State private var keysError: String?
 
     var body: some View {
+        TabView(selection: $selectedTab) {
+            libraryTab
+                .tabItem {
+                    Label("Library", systemImage: "square.grid.2x2")
+                }
+                .tag(MainTab.library)
+
+            systemTab
+                .tabItem {
+                    Label("System", systemImage: "gearshape.2")
+                }
+                .tag(MainTab.system)
+        }
+        .fileImporter(
+            isPresented: $showingGameImporter,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: true
+        ) { result in
+            if case .success(let urls) = result {
+                importedGames.append(contentsOf: urls)
+            }
+        }
+        .fileImporter(
+            isPresented: $showingKeysImporter,
+            allowedContentTypes: [.plainText],
+            allowsMultipleSelection: false
+        ) { result in
+            importKeys(result)
+        }
+        .sheet(isPresented: $showingKeysSheet) {
+            keysSheet
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+                .interactiveDismissDisabled(!hasKeys)
+        }
+        .alert("Couldn't import keys.txt", isPresented: Binding(
+            get: { keysError != nil },
+            set: { if !$0 { keysError = nil } }
+        )) {
+            Button("OK", role: .cancel) { keysError = nil }
+        } message: {
+            Text(keysError ?? "An unknown error occurred.")
+        }
+        .task {
+            if !CoreRuntime.hasKeys {
+                selectedTab = .system
+                selectedSystemSection = .keys
+                showingKeysSheet = true
+            }
+        }
+    }
+
+    private var libraryTab: some View {
         NavigationStack {
-            List {
-                Section {
-                    if importedGames.isEmpty {
-                        ContentUnavailableView(
-                            "No Games",
-                            systemImage: "gamecontroller",
-                            description: Text("Import a Wii U game to add it to your library.")
-                        )
-                    } else {
-                        ForEach(importedGames, id: \.absoluteString) { game in
-                            Label {
-                                VStack(alignment: .leading) {
-                                    Text(game.deletingPathExtension().lastPathComponent)
-                                    Text(game.pathExtension.uppercased())
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+            Group {
+                if importedGames.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Games", systemImage: "gamecontroller")
+                    } description: {
+                        Text("Import a Wii U game to add it to your library.")
+                    } actions: {
+                        Button {
+                            showingGameImporter = true
+                        } label: {
+                            Label("Import Game", systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    List {
+                        Section {
+                            ForEach(importedGames, id: \.absoluteString) { game in
+                                Label {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(game.deletingPathExtension().lastPathComponent)
+                                        Text(game.pathExtension.uppercased())
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "gamecontroller")
                                 }
-                            } icon: {
-                                Image(systemName: "gamecontroller")
                             }
+                        } header: {
+                            Text("Games")
+                        } footer: {
+                            Text("\(importedGames.count) games")
                         }
                     }
-                } header: {
-                    Text("Library")
-                } footer: {
-                    Text("\(importedGames.count) games")
+                    .listStyle(.insetGrouped)
                 }
-
-                Section("System") {
-                    HStack {
-                        Label("keys.txt", systemImage: "key")
-                        Spacer()
-                        Text(hasKeys ? "Installed" : "Required")
-                            .foregroundStyle(hasKeys ? Color.secondary : Color.orange)
-                    }
-
-                    Button("Manage keys.txt") {
-                        showingKeysSheet = true
-                    }
-
-                    LabeledContent("Emulation core", value: "Not initialized")
-                    Text(CoreRuntime.detail)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section {
+            }
+            .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingGameImporter = true
                     } label: {
-                        Label("Import Game", systemImage: "plus")
+                        Image(systemName: "plus")
                     }
-                }
-            }
-            .navigationTitle("WiiOS")
-            .fileImporter(
-                isPresented: $showingGameImporter,
-                allowedContentTypes: [.data],
-                allowsMultipleSelection: true
-            ) { result in
-                if case .success(let urls) = result {
-                    importedGames.append(contentsOf: urls)
-                }
-            }
-            .fileImporter(
-                isPresented: $showingKeysImporter,
-                allowedContentTypes: [.plainText],
-                allowsMultipleSelection: false
-            ) { result in
-                importKeys(result)
-            }
-            .sheet(isPresented: $showingKeysSheet) {
-                keysSheet
-                    .presentationDetents([.medium])
-                    .presentationDragIndicator(.visible)
-                    .interactiveDismissDisabled(!hasKeys)
-            }
-            .alert("Couldn't import keys.txt", isPresented: Binding(
-                get: { keysError != nil },
-                set: { if !$0 { keysError = nil } }
-            )) {
-                Button("OK", role: .cancel) { keysError = nil }
-            } message: {
-                Text(keysError ?? "An unknown error occurred.")
-            }
-            .task {
-                if !CoreRuntime.hasKeys {
-                    showingKeysSheet = true
+                    .accessibilityLabel("Import Game")
                 }
             }
         }
+    }
+
+    private var systemTab: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Picker("System section", selection: $selectedSystemSection) {
+                    ForEach(SystemSection.allCases) { section in
+                        Text(section.rawValue).tag(section)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                Group {
+                    switch selectedSystemSection {
+                    case .overview:
+                        systemOverview
+                    case .keys:
+                        keysOverview
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .padding(.top, 12)
+            .navigationTitle("System")
+        }
+    }
+
+    private var systemOverview: some View {
+        List {
+            Section("Emulation") {
+                LabeledContent("Core", value: CoreRuntime.title)
+                Text(CoreRuntime.detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("System files") {
+                LabeledContent("keys.txt") {
+                    Text(hasKeys ? "Installed" : "Required")
+                        .foregroundStyle(hasKeys ? Color.secondary : Color.orange)
+                }
+
+                Button {
+                    selectedSystemSection = .keys
+                } label: {
+                    Label("Manage System Keys", systemImage: "key")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private var keysOverview: some View {
+        List {
+            Section {
+                LabeledContent("keys.txt") {
+                    Text(hasKeys ? "Installed" : "Required")
+                        .foregroundStyle(hasKeys ? Color.secondary : Color.orange)
+                }
+
+                Button {
+                    showingKeysSheet = true
+                } label: {
+                    Label("Manage keys.txt", systemImage: "key")
+                }
+            } footer: {
+                Text("WiiOS stores your selected keys.txt in its private app storage. It is not included in the app.")
+            }
+        }
+        .listStyle(.insetGrouped)
     }
 
     private var keysSheet: some View {
