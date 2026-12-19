@@ -49,11 +49,11 @@ struct WiiUDiscImage {
         }
     }
 
-    private static let discSectorSize: UInt64 = 0x8000
-    private static let wuxHeaderSize: UInt64 = 24
-    private static let hashedBlockSize = 0x10000
-    private static let hashedHeaderSize = 0x400
-    private static let hashedPayloadSize = 0xFC00
+    fileprivate static let discSectorSize: UInt64 = 0x8000
+    fileprivate static let wuxHeaderSize: UInt64 = 24
+    fileprivate static let hashedBlockSize = 0x10000
+    fileprivate static let hashedHeaderSize = 0x400
+    fileprivate static let hashedPayloadSize = 0xFC00
 
     private let handle: FileHandle
     private let fileSize: UInt64
@@ -351,7 +351,7 @@ struct WiiUDiscImage {
         return try aesDecryptCBC(encryptedKey, key: commonKey, iv: iv)
     }
 
-    private static func aesDecryptCBC(_ input: Data, key: Data, iv: Data) throws -> Data {
+    fileprivate static func aesDecryptCBC(_ input: Data, key: Data, iv: Data) throws -> Data {
         guard key.count == kCCKeySizeAES128, iv.count == kCCBlockSizeAES128,
               input.count.isMultiple(of: kCCBlockSizeAES128) else {
             throw DiscError.invalidAES
