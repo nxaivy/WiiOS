@@ -20,7 +20,11 @@ diff --git a/src/Cafe/Filesystem/FST/KeyCache.cpp b/src/Cafe/Filesystem/FST/KeyC
  
  #include "Cemu/Logging/CemuLogging.h"
  #include "WindowSystem.h"
-@@ -35,6 +36,42 @@ void KeyCache_AddKey128(uint8* key)
+@@ -43,8 +44,43 @@
+ void KeyCache_AddKey128(uint8* key)
+ {
+ 	KeyCacheEntry newEntry = {0};
+ 	memcpy(newEntry.aes128key, key, 16);
  	g_keyCache.emplace_back(newEntry);
  }
  
