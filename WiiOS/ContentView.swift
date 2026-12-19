@@ -289,7 +289,12 @@ private struct GameCard: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
 
-            Text("\(game.region) · \(game.format)")
+            Text("Version \(game.version ?? "Unknown")")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Text(game.region)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -327,6 +332,7 @@ private struct GameDetailView: View {
 
             Section("Game") {
                 LabeledContent("Name", value: game.name)
+                LabeledContent("Version", value: game.version.map { "Version \($0)" } ?? "Unknown")
                 LabeledContent("Region", value: game.region)
                 LabeledContent("Format", value: game.format)
                 if let titleID = game.titleID {
