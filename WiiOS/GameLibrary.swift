@@ -8,6 +8,7 @@ struct WiiUGame: Identifiable, Codable {
     var name: String
     var region: String
     var titleID: String?
+    var version: String?
     var format: String
     var poster: Data?
 }
@@ -71,6 +72,7 @@ final class GameLibrary: ObservableObject {
                         name: fallbackName,
                         region: "Unknown",
                         titleID: nil,
+                        version: nil,
                         format: ext.uppercased(),
                         poster: nil
                     )
@@ -99,6 +101,7 @@ final class GameLibrary: ObservableObject {
             name: metadata.name,
             region: metadata.region,
             titleID: metadata.titleID,
+            version: metadata.version,
             format: format,
             poster: poster
         )
@@ -154,6 +157,7 @@ final class GameLibrary: ObservableObject {
 private struct WiiUMetadata {
     let name: String
     let titleID: String?
+    let version: String?
     let region: String
 
     static func read(from url: URL) -> WiiUMetadata? {
@@ -176,7 +180,8 @@ private struct WiiUMetadata {
         let rawID = values["title_id"]?.replacingOccurrences(of: "-", with: "").uppercased()
         let titleID = rawID.flatMap { $0.range(of: "^[0-9A-F]{16}$", options: .regularExpression) == nil ? nil : $0 }
 
-        return WiiUMetadata(name: name, titleID: titleID, region: region)
+        let version = values["title_version"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return WiiUMetadata(name: name, titleID: titleID, version: version, region: region)
     }
 
     private static func regionName(_ value: String?) -> String {
