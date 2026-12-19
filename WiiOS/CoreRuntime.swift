@@ -1,11 +1,7 @@
 import Foundation
+import Darwin
 
 enum CoreRuntime {
-    enum State {
-        case sourceLinked
-        case unavailable
-    }
-
     private static var applicationSupportURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
@@ -16,6 +12,21 @@ enum CoreRuntime {
 
     static var hasKeys: Bool {
         FileManager.default.fileExists(atPath: keysURL.path)
+    }
+
+    static var isJITEnabled: Bool {
+        let pageSize = 4096
+        let memory = mmap(
+            nil,
+            pageSize,
+            PROT_READ | PROT_WRITE | PROT_EXEC,
+            MAP_PRIVATE | MAP_ANON,
+            -1,
+            0
+        )
+        guard memory != MAP_FAILED else { return false }
+        munmap(memory, pageSize)
+        return true
     }
 
     static func installKeysFile(from sourceURL: URL) throws {
@@ -48,24 +59,5 @@ enum CoreRuntime {
             withIntermediateDirectories: true
         )
         try data.write(to: keysURL, options: .atomic)
-    }
-
-    static var state: State {
-        // Cemu is currently included as a source submodule only.
-        // Replace this with the native C++ bridge once the iOS port builds.
-        .sourceLinked
-    }
-
-    static var title: String {
-        switch state {
-        case .sourceLinked:
-            return "Cemu core not initialized"
-        case .unavailable:
-            return "Cemu core unavailable"
-        }
-    }
-
-    static var detail: String {
-        "The Cemu source is present, but its iOS platform layer and Metal renderer still need to be ported."
     }
 }
