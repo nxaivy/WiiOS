@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var hasKeys = CoreRuntime.hasKeys
     @State private var jitEnabled = CoreRuntime.isJITEnabled
     @State private var keysError: String?
+    @State private var gameImportError: String?
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -43,11 +44,14 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $showingGameImporter,
-            allowedContentTypes: [.data, .folder],
+            allowedContentTypes: [.data],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result {
-                library.importItems(urls)
+                let rejected = library.importItems(urls)
+                if !rejected.isEmpty {
+                    gameImportError = "WiiOS only accepts WUD, WUX, and WUA files. Rejected: " + rejected.joined(separator: ", ")
+                }
             }
         }
         .fileImporter(
@@ -62,6 +66,14 @@ struct ContentView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
                 .interactiveDismissDisabled(!hasKeys)
+        }
+        .alert("Unsupported game format", isPresented: Binding(
+            get: { gameImportError != nil },
+            set: { if !$0 { gameImportError = nil } }
+        )) {
+            Button("OK", role: .cancel) { gameImportError = nil }
+        } message: {
+            Text(gameImportError ?? "Only WUD, WUX, and WUA files are supported.")
         }
         .alert("Couldn't import keys.txt", isPresented: Binding(
             get: { keysError != nil },
@@ -97,7 +109,7 @@ struct ContentView: View {
                     ContentUnavailableView {
                         Label("Your Library", systemImage: "gamecontroller")
                     } description: {
-                        Text("Your imported Wii U games will appear here.")
+                        Text("Import WUD, WUX, or WUA game files to see them here.")
                     } actions: {
                         Button {
                             showingGameImporter = true
