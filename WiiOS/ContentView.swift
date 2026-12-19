@@ -50,7 +50,7 @@ struct ContentView: View {
             if case .success(let urls) = result {
                 let rejected = library.importItems(urls)
                 if !rejected.isEmpty {
-                    gameImportError = "WiiOS only accepts WUD, WUX, and WUA files. Rejected: " + rejected.joined(separator: ", ")
+                    gameImportError = "Unsupported Wii U content file. Rejected: " + rejected.joined(separator: ", ")
                 }
             }
         }
@@ -73,7 +73,7 @@ struct ContentView: View {
         )) {
             Button("OK", role: .cancel) { gameImportError = nil }
         } message: {
-            Text(gameImportError ?? "Only WUD, WUX, and WUA files are supported.")
+            Text(gameImportError ?? "Accepted extensions: WUD, WUX, WUA, ISO, RPX, ELF, TMD, WUHB, and WUP.")
         }
         .alert("Couldn't import keys.txt", isPresented: Binding(
             get: { keysError != nil },
@@ -109,7 +109,7 @@ struct ContentView: View {
                     ContentUnavailableView {
                         Label("Your Library", systemImage: "gamecontroller")
                     } description: {
-                        Text("Import WUD, WUX, or WUA game files to see them here.")
+                        Text("Import supported Wii U game files to see them here.")
                     } actions: {
                         Button {
                             showingGameImporter = true
