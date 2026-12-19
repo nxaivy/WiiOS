@@ -14,6 +14,7 @@ struct ContentView: View {
         var id: String { rawValue }
     }
 
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var library = GameLibrary()
     @State private var selectedTab: MainTab = .library
     @State private var selectedSystemSection: SystemSection = .overview
@@ -73,6 +74,12 @@ struct ContentView: View {
         .onAppear {
             hasKeys = CoreRuntime.hasKeys
             jitEnabled = CoreRuntime.isJITEnabled
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                hasKeys = CoreRuntime.hasKeys
+                jitEnabled = CoreRuntime.isJITEnabled
+            }
         }
         .task {
             if !CoreRuntime.hasKeys {
