@@ -15,7 +15,8 @@ enum CoreRuntime {
     }
 
     static var isJITEnabled: Bool {
-        let pageSize = 4096
+        let pageSize = Int(sysconf(_SC_PAGESIZE))
+        guard pageSize > 0 else { return false }
         let memory = mmap(
             nil,
             pageSize,
