@@ -14,14 +14,17 @@ struct ContentView: View {
         var id: String { rawValue }
     }
 
+    @StateObject private var library = GameLibrary()
     @State private var selectedTab: MainTab = .library
     @State private var selectedSystemSection: SystemSection = .overview
     @State private var showingGameImporter = false
     @State private var showingKeysImporter = false
     @State private var showingKeysSheet = false
-    @State private var importedGames: [URL] = []
     @State private var hasKeys = CoreRuntime.hasKeys
+    @State private var jitEnabled = CoreRuntime.isJITEnabled
     @State private var keysError: String?
+
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -39,11 +42,11 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $showingGameImporter,
-            allowedContentTypes: [.data],
+            allowedContentTypes: [.data, .folder],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result {
-                importedGames.append(contentsOf: urls)
+                library.importItems(urls)
             }
         }
         .fileImporter(
@@ -67,6 +70,10 @@ struct ContentView: View {
         } message: {
             Text(keysError ?? "An unknown error occurred.")
         }
+        .onAppear {
+            hasKeys = CoreRuntime.hasKeys
+            jitEnabled = CoreRuntime.isJITEnabled
+        }
         .task {
             if !CoreRuntime.hasKeys {
                 selectedTab = .system
@@ -79,41 +86,33 @@ struct ContentView: View {
     private var libraryTab: some View {
         NavigationStack {
             Group {
-                if importedGames.isEmpty {
+                if library.games.isEmpty {
                     ContentUnavailableView {
-                        Label("No Games", systemImage: "gamecontroller")
+                        Label("Your Library", systemImage: "gamecontroller")
                     } description: {
-                        Text("Import a Wii U game to add it to your library.")
+                        Text("Your imported Wii U games will appear here.")
                     } actions: {
                         Button {
                             showingGameImporter = true
                         } label: {
-                            Label("Import Game", systemImage: "plus")
+                            Label("Import Games", systemImage: "plus")
                         }
                         .buttonStyle(.borderedProminent)
                     }
                 } else {
-                    List {
-                        Section {
-                            ForEach(importedGames, id: \.absoluteString) { game in
-                                Label {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(game.deletingPathExtension().lastPathComponent)
-                                        Text(game.pathExtension.uppercased())
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                } icon: {
-                                    Image(systemName: "gamecontroller")
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(library.games) { game in
+                                NavigationLink {
+                                    GameDetailView(game: game)
+                                } label: {
+                                    GameCard(game: game)
                                 }
+                                .buttonStyle(.plain)
                             }
-                        } header: {
-                            Text("Games")
-                        } footer: {
-                            Text("\(importedGames.count) games")
                         }
+                        .padding()
                     }
-                    .listStyle(.insetGrouped)
                 }
             }
             .navigationTitle("Library")
@@ -124,7 +123,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Import Game")
+                    .accessibilityLabel("Import Games")
                 }
             }
         }
@@ -158,11 +157,16 @@ struct ContentView: View {
 
     private var systemOverview: some View {
         List {
-            Section("Emulation") {
-                LabeledContent("Core", value: CoreRuntime.title)
-                Text(CoreRuntime.detail)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            Section("Runtime") {
+                LabeledContent("JIT") {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(jitEnabled ? Color.green : Color.orange)
+                            .frame(width: 8, height: 8)
+                        Text(jitEnabled ? "Enabled" : "Not enabled")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             Section("System files") {
@@ -194,8 +198,6 @@ struct ContentView: View {
                 } label: {
                     Label("Manage keys.txt", systemImage: "key")
                 }
-            } footer: {
-                Text("WiiOS stores your selected keys.txt in its private app storage. It is not included in the app.")
             }
         }
         .listStyle(.insetGrouped)
@@ -205,7 +207,7 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Select your own keys.txt file to use WiiOS. The file is stored in this app's private storage and is not included in the app.")
+                    Text("Select your own keys.txt file. WiiOS stores it in the app's private storage.")
                         .foregroundStyle(.secondary)
 
                     Button {
@@ -250,5 +252,83 @@ struct ContentView: View {
         } catch {
             keysError = error.localizedDescription
         }
+    }
+}
+
+private struct GameCard: View {
+    let game: WiiUGame
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                if let data = game.poster, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(8)
+                } else {
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: 34))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+
+            Text(game.name)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+
+            Text("\(game.region) · \(game.format)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private struct GameDetailView: View {
+    let game: WiiUGame
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Spacer()
+                    if let data = game.poster, let image = UIImage(data: data) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 180, maxHeight: 180)
+                    } else {
+                        Image(systemName: "gamecontroller.fill")
+                            .font(.system(size: 72))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 180, height: 180)
+                    }
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+            }
+
+            Section("Game") {
+                LabeledContent("Name", value: game.name)
+                LabeledContent("Region", value: game.region)
+                LabeledContent("Format", value: game.format)
+                if let titleID = game.titleID {
+                    LabeledContent("Title ID", value: titleID)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(game.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
