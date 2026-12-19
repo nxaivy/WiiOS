@@ -7,12 +7,14 @@
 		A10000000000000000000001 /* WiiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* WiiOSApp.swift */; };
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* ContentView.swift */; };
 		A10000000000000000000003 /* CoreRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* CoreRuntime.swift */; };
-		A10000000000000000000004 /* GameLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* GameLibrary.swift */; };\n\t\tA10000000000000000000005 /* WiiUDiscImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* WiiUDiscImage.swift */; };
+		A10000000000000000000004 /* GameLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* GameLibrary.swift */; };
+		A10000000000000000000005 /* WiiUDiscImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* WiiUDiscImage.swift */; };
 		A10000000000000000000011 /* WiiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiiOSApp.swift; sourceTree = "<group>"; };
 		A10000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* CoreRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreRuntime.swift; sourceTree = "<group>"; };
 		A10000000000000000000014 /* WiiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WiiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000015 /* GameLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLibrary.swift; sourceTree = "<group>"; };\n\t\tA10000000000000000000016 /* WiiUDiscImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiiUDiscImage.swift; sourceTree = "<group>"; };
+		A10000000000000000000015 /* GameLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLibrary.swift; sourceTree = "<group>"; };
+		A10000000000000000000016 /* WiiUDiscImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiiUDiscImage.swift; sourceTree = "<group>"; };
 		A10000000000000000000021 /* Sources */ = {isa = PBXGroup; children = (A10000000000000000000011, A10000000000000000000012, A10000000000000000000013, A10000000000000000000015, A10000000000000000000016, ); path = WiiOS; sourceTree = "<group>"; };
 		A10000000000000000000022 = {isa = PBXGroup; children = (A10000000000000000000021, A10000000000000000000023 /* Products */, ); sourceTree = "<group>"; };
 		A10000000000000000000023 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000014, ); name = Products; sourceTree = "<group>"; };
