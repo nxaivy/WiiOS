@@ -20,11 +20,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Apply WiiOS Cemu integration patch
-        run: |
-          git -C Cemu apply --check ../Cemu-iOS/patches/0001-keycache-external-keys.patch
-          git -C Cemu apply ../Cemu-iOS/patches/0001-keycache-external-keys.patch
-
       - name: Build for physical iOS devices
         run: |
           xcodebuild \
