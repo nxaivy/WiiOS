@@ -48,21 +48,25 @@ final class GameLibrary: ObservableObject {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
 
+            if ["wud", "wux", "iso"].contains(ext) {
+                do {
+                    // Validate the actual disc structure and exercise the WUD/WUX
+                    // random-access layer before treating the selected file as a game.
+                    let image = try WiiUDiscImage(url: url)
+                    _ = try image.read(offset: 0, count: 0x100)
+                } catch {
+                    rejected.append("\(url.lastPathComponent) — \(error.localizedDescription)")
+                    continue
+                }
+            }
+
             if let meta = metadataURL(for: url), let metadata = WiiUMetadata.read(from: meta) {
                 addGame(metadata: metadata, metadataFile: meta, source: url, format: ext.uppercased())
             } else {
-                // The format is recognized, but encrypted disc/archive parsing is
-                // not yet connected to the library metadata reader.
-                let entry = WiiUGame(
-                    id: url.standardizedFileURL.absoluteString,
-                    name: url.deletingPathExtension().lastPathComponent,
-                    region: "Unknown",
-                    titleID: nil,
-                    version: nil,
-                    format: ext.uppercased(),
-                    poster: nil
-                )
-                insert(entry)
+                // Never display a filename as if it were successfully parsed game
+                // metadata. The disc reader currently validates WUX/WUD structure;
+                // encrypted partition/FST extraction is the next integration layer.
+                rejected.append("\(url.lastPathComponent) — disc metadata extraction is not available yet")
             }
         }
 
