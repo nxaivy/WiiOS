@@ -26,27 +26,37 @@ final class GameLibrary: ObservableObject {
     }
 
     func importItems(_ urls: [URL]) {
+        let supportedFormats: Set<String> = ["wud", "wux", "wua", "rpx"]
         for url in urls {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
 
             let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            let metadataURL = metadataURL(for: url, isDirectory: isDirectory)
-            let metadata = metadataURL.flatMap { WiiUMetadata.read(from: $0) }
-            let ext = isDirectory ? "RPX folder" : url.pathExtension.uppercased()
+            let ext = url.pathExtension.lowercased()
+            guard isDirectory || supportedFormats.contains(ext) else { continue }
+
+            let metadataFile = metadataURL(for: url, isDirectory: isDirectory)
+            let metadata = metadataFile.flatMap { WiiUMetadata.read(from: $0) }
+            let format = isDirectory ? "RPX folder" : ext.uppercased()
             let fallbackName = url.deletingPathExtension().lastPathComponent
             let name = metadata?.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let poster = metadataURL.flatMap { metaURL in
-                let iconURL = metaURL.deletingLastPathComponent().appendingPathComponent("iconTex.tga")
-                return try? Data(contentsOf: iconURL).flatMap { TGA.decode($0)?.pngData() }
-            } ?? nil
+
+            var poster: Data?
+            if let metadataFile {
+                let metaFolder = metadataFile.deletingLastPathComponent()
+                let iconURL = metaFolder.appendingPathComponent("iconTex.tga")
+                if let iconData = try? Data(contentsOf: iconURL),
+                   let image = TGA.decode(iconData) {
+                    poster = image.pngData()
+                }
+            }
 
             let entry = WiiUGame(
                 id: metadata?.titleID ?? url.standardizedFileURL.absoluteString,
                 name: (name?.isEmpty == false ? name! : fallbackName),
                 region: metadata?.region ?? "Unknown",
                 titleID: metadata?.titleID,
-                format: ext,
+                format: format,
                 poster: poster
             )
 
@@ -140,11 +150,9 @@ private struct WiiUMetadata {
 
 private final class MetadataXMLDelegate: NSObject, XMLParserDelegate {
     var values: [String: String] = [:]
-    private var currentElement = ""
     private var currentText = ""
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        currentElement = elementName
         currentText = ""
     }
 
@@ -154,7 +162,6 @@ private final class MetadataXMLDelegate: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         values[elementName] = currentText
-        currentElement = ""
         currentText = ""
     }
 }
@@ -164,12 +171,10 @@ private enum TGA {
         guard data.count >= 18 else { return nil }
         let bytes = [UInt8](data)
         let idLength = Int(bytes[0])
-        let colorMapType = bytes[1]
-        let imageType = bytes[2]
         let width = Int(bytes[12]) | (Int(bytes[13]) << 8)
         let height = Int(bytes[14]) | (Int(bytes[15]) << 8)
         let bitsPerPixel = Int(bytes[16])
-        guard colorMapType == 0, imageType == 2, width > 0, height > 0,
+        guard bytes[1] == 0, bytes[2] == 2, width > 0, height > 0,
               bitsPerPixel == 24 || bitsPerPixel == 32 else { return nil }
 
         let bytesPerPixel = bitsPerPixel / 8
@@ -194,8 +199,7 @@ private enum TGA {
             }
         }
 
-        let provider = CGDataProvider(data: Data(rgba) as CFData)
-        guard let provider,
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
               let image = CGImage(
                 width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                 bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
