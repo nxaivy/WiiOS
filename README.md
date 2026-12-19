@@ -4,19 +4,29 @@ A native SwiftUI frontend for a future iOS port of [Cemu](https://github.com/cem
 
 ## Project status
 
-- [x] Native iOS Xcode project and SwiftUI app shell
+- [x] Native SwiftUI app shell
 - [x] Cemu source linked as a Git submodule at `Cemu/`
-- [x] Initial game-library UI and file import picker
-- [x] Runtime boundary reserved for the native emulator bridge
+- [x] Runtime import and private local storage for the user's `keys.txt`
+- [x] GitHub Actions workflow that builds and packages an unsigned device IPA
 - [ ] iOS-compatible Cemu core build
 - [ ] Metal rendering integration with the iOS view lifecycle
 - [ ] Game launch, input, audio, save data, and controller support
 
-**The current app is a frontend scaffold, not a working emulator yet.** Importing a file currently adds it to the in-memory library list; it does not launch a game.
+**The current app is a frontend scaffold, not a working emulator yet.** Game imports currently populate the in-memory library only; they do not launch titles.
 
-## Open the app
+## System keys
 
-1. Open `WiiOS.xcodeproj` in Xcode on a Mac.
+On first launch, WiiOS asks the user to choose their own `keys.txt` through the iOS Files picker. The selected file is copied into the app's private Application Support directory. It is not included in the source repository, CI build, or IPA artifact. The app accepts only a non-empty file named exactly `keys.txt`.
+
+## Build
+
+The `iOS IPA build` GitHub Actions workflow runs on pushes, pull requests, and manual dispatch. It builds for physical iOS devices and uploads an unsigned `WiiOS.ipa` artifact.
+
+The IPA is unsigned so the repository does not need private Apple signing certificates. It must be signed by a sideloading tool before iOS can install it. Download the artifact from the completed Actions run; artifacts are retained for 14 days.
+
+## Open in Xcode
+
+1. Open `WiiOS.xcodeproj` on a Mac.
 2. Select the `WiiOS` scheme and an iOS Simulator or device.
 3. Build and run.
 
