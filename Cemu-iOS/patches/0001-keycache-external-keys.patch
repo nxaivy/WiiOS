@@ -1,7 +1,7 @@
 diff --git a/src/Cafe/Filesystem/FST/KeyCache.h b/src/Cafe/Filesystem/FST/KeyCache.h
 --- a/src/Cafe/Filesystem/FST/KeyCache.h
 +++ b/src/Cafe/Filesystem/FST/KeyCache.h
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,9 @@
  #pragma once
  
  void KeyCache_Prepare();
@@ -20,7 +20,7 @@ diff --git a/src/Cafe/Filesystem/FST/KeyCache.cpp b/src/Cafe/Filesystem/FST/KeyC
  
  #include "Cemu/Logging/CemuLogging.h"
  #include "WindowSystem.h"
-@@ -43,8 +44,43 @@
+@@ -43,10 +43,48 @@
  void KeyCache_AddKey128(uint8* key)
  {
  	KeyCacheEntry newEntry = {0};
