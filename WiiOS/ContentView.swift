@@ -44,7 +44,7 @@ struct ContentView: View {
                         Label("keys.txt", systemImage: "key")
                         Spacer()
                         Text(hasKeys ? "Installed" : "Required")
-                            .foregroundStyle(hasKeys ? .secondary : .orange)
+                            .foregroundStyle(hasKeys ? Color.secondary : Color.orange)
                     }
 
                     Button("Manage keys.txt") {
