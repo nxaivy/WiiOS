@@ -1,0 +1,3 @@
+[submodule "Cemu"]
+	path = Cemu
+	url = https://github.com/cemu-project/Cemu.git
