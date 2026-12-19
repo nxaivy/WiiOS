@@ -1,24 +1,47 @@
-name: iOS app build
+name: iOS IPA build
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  build-ipa:
+    name: Build unsigned iOS IPA
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Build WiiOS for iOS Simulator
+      - name: Check out WiiOS
+        uses: actions/checkout@v4
+
+      - name: Build for physical iOS devices
         run: |
           xcodebuild \
             -project WiiOS.xcodeproj \
             -scheme WiiOS \
-            -sdk iphonesimulator \
-            -configuration Debug \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/WiiOS.app"
+          test -d "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/WiiOS.app
+          ditto -c -k --sequesterRsrc --keepParent Payload WiiOS.ipa
+          test -s WiiOS.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiiOS-unsigned-IPA
+          path: WiiOS.ipa
+          if-no-files-found: error
+          retention-days: 14
