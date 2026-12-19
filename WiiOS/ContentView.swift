@@ -44,7 +44,7 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $showingGameImporter,
-            allowedContentTypes: [.data],
+            allowedContentTypes: [.data, .folder],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result {
